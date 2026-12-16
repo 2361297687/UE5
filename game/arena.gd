@@ -97,11 +97,6 @@ func dress(model):
 			if original is ShaderMaterial:continue
 			var tag=original.resource_name
 			var kind=tag.get_slice("_",0)
-			if kind=="glow":
-				original.emission_energy_multiplier=.85
-				original.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-				original.albedo_color=Color("ff410b") if tag.ends_with("ff4d0c") else Color("ffaf45")
-				original.emission=Color("e62003")
 			if not FINISHES.has(kind):continue
 			if not finishes.has(tag):
 				var shader=ShaderMaterial.new()
