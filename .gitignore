@@ -1,0 +1,5 @@
+.godot/
+*.blend1
+*.tmp
+dist/*.exe
+dist/*.x86_64
