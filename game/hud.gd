@@ -3,10 +3,10 @@ extends Control
 var font = preload("res://rift.otf")
 var g
 const PAPER = Color("fff5dd")
-const AQUA = Color("74faff")
-const DARK = Color("090c20ed")
+const AQUA = Color("87e4e8")
+const DARK = Color("090f13d9")
 const GOLD = Color("ffd691")
-const ROSE = Color("ff6379")
+const ROSE = Color("e05447")
 const COLORS = [AQUA, Color("efa6ff"),Color("bc95ff"),Color("729fff")]
 
 func label(x,y,s,size=18,c=PAPER,w=0):
@@ -32,18 +32,19 @@ func icon(p,k,c):
 func _draw():
 	if g==null:return
 	if g.state==0:
-		slab(358,43,564,99,DARK)
-		label(0,76,"R I F T    /    01      •      水 晶 深 窟",16,AQUA,1280)
-		label(0,121,"暗 影 裂 谷",36,PAPER,1280)
-		slab(208,549,864,116,DARK)
-		label(0,589,"WASD   移动       SPACE   跳跃       SHIFT + 方向   闪避       鼠标左键 / J   连射",19,PAPER,1280)
-		label(0,635,"按  ENTER  开战     /     自动锁定目标",22,GOLD,1280)
+		draw_rect(Rect2(0,0,1280,38),Color("070909"))
+		draw_rect(Rect2(0,595,1280,125),Color("070909"))
+		label(49,95,"R I F T      /      水 晶 深 窟",16,GOLD)
+		draw_line(Vector2(50,112),Vector2(277,112),Color("ba9d67"),1)
+		label(45,169,"暗 影 裂 谷",44,PAPER)
+		label(0,642,"按  ENTER  开战     /     自动锁定目标",21,GOLD,1280)
+		label(0,685,"WASD   移动       SPACE   跳跃       SHIFT + 方向   闪避       鼠标左键 / J   连射",17,PAPER,1280)
 		return
-	slab(368,18,544,63,DARK)
+	slab(368,18,544,85,DARK)
 	label(0,45,"裂 窟 领 主     /     巴 洛 克",19,GOLD,1280)
 	slab(388,56,504,10,Color("522138"))
 	slab(388,56,5+499*g.hp/1800.0,10,ROSE)
-	label(0,98,str(max(0,g.hp))+"  /  1800",14,PAPER,1280)
+	label(0,94,str(max(0,g.hp))+"  /  1800",14,PAPER,1280)
 	slab(34,611,302,79,DARK)
 	label(55,640,"影刃    /    "+str(max(0,g.life))+" HP",19)
 	slab(53,652,260,10,Color("313049"))
@@ -60,7 +61,8 @@ func _draw():
 			label(x,644,"%.1f"%g.cd[k],22,PAPER,96)
 		label(x,678,["Q 疾影","E 飞刃","R 三叠","T 天轮"][k],17,c,96)
 	if g.buff>0:label(54,597,"疾影   %.1f s"%g.buff,20,AQUA)
-	label(977,681,"J  连射     SHIFT  闪避     ESC  暂停",16)
+	slab(947,648,302,42,DARK)
+	label(965,675,"J  连射     SHIFT  闪避     ESC  暂停",16)
 	if g.hurt>0:draw_rect(Rect2(0,0,1280,720),Color(1,.06,.1,g.hurt*.6))
 	if g.state>=2:
 		draw_rect(Rect2(0,0,1280,720),Color("050719a6"))

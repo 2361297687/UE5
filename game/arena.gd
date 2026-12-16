@@ -75,17 +75,117 @@ func halo(pos,r,col):
 	torus.ring_segments=6
 	return mesh(torus,col,pos)
 
+const SURFACE = preload("res://surface.gdshader")
+const FINISHES = {
+	"basalt":[preload("res://basalt.png"),.29,.89],
+	"shale":[preload("res://shale.png"),.18,.81],
+	"skin":[preload("res://hide.png"),6.,.13],
+	"hide":[preload("res://hide.png"),1.28,.56],
+	"linen":[preload("res://linen.png"),2.5,.32],
+	"leather":[preload("res://leather.png"),2.,.41],
+	"alloy":[preload("res://alloy.png"),2.,.19],
+	"quartz":[preload("res://basalt.png"),.5,.19],
+	"hair":[preload("res://alloy.png"),2.,.11]
+}
+var finishes = {}
+
+func dress(model):
+	for part in model.get_children():
+		if not part is MeshInstance3D:continue
+		for j in part.mesh.get_surface_count():
+			var original=part.mesh.surface_get_material(j)
+			if original is ShaderMaterial:continue
+			var tag=original.resource_name
+			var kind=tag.get_slice("_",0)
+			if kind=="glow":
+				original.emission_energy_multiplier=.85
+				original.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+				original.albedo_color=Color("ff410b") if tag.ends_with("ff4d0c") else Color("ffaf45")
+				original.emission=Color("e62003")
+			if not FINISHES.has(kind):continue
+			if not finishes.has(tag):
+				var shader=ShaderMaterial.new()
+				shader.shader=SURFACE
+				shader.set_shader_parameter("base",original.albedo_color)
+				shader.set_shader_parameter("relief",FINISHES[kind][0])
+				shader.set_shader_parameter("frequency",FINISHES[kind][1])
+				shader.set_shader_parameter("strength",FINISHES[kind][2])
+				shader.set_shader_parameter("metal",.78 if kind=="alloy" else 0.)
+				shader.set_shader_parameter("floor_map",kind=="shale")
+				shader.set_shader_parameter("crystal",kind=="quartz")
+				finishes[tag]=shader
+			part.set_surface_override_material(j,finishes[tag])
+
+func pool(pos,color,energy,radius):
+	var source=OmniLight3D.new()
+	add_child(source)
+	source.position=pos
+	source.light_color=Color(color)
+	source.light_energy=energy*.34
+	source.omni_range=radius
+	return source
+
+func contact(radius):
+	var quad=PlaneMesh.new()
+	quad.size=Vector2.ONE*radius*2
+	var body=mesh(quad,Color("000000b0"),UP*.009)
+	var material=body.material_override.duplicate()
+	var grad=GradientTexture2D.new()
+	grad.gradient=Gradient.new()
+	grad.gradient.colors=PackedColorArray([Color.WHITE,Color.TRANSPARENT])
+	grad.fill=GradientTexture2D.FILL_RADIAL
+	grad.fill_from=Vector2(.5,.5)
+	grad.fill_to=Vector2(.5,1.)
+	material.albedo_texture=grad
+	body.material_override=material
+	body.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return body
+
+var spell_light
+var afterglow=0.
+
+func illuminate(dt):
+	if state!=1:return
+	if charge>0:
+		spell_light.position=portal.position
+		spell_light.light_color=VIOLET
+		spell_light.light_energy=1.3+1.1*(1.-charge/.72)
+	elif afterglow>0:
+		afterglow-=dt
+		spell_light.light_energy=move_toward(spell_light.light_energy,0.,dt*21.)
+	elif not shots.is_empty():
+		var shot=shots.back()
+		spell_light.position=shot.node.position
+		spell_light.light_color=CYAN if shot.kind==3 else VIOLET
+		spell_light.light_energy=.45+shot.kind*.48
+	else:
+		spell_light.light_energy=0.
+
+func haze(center, tint, width):
+	var fog=Sprite3D.new()
+	var grad=GradientTexture2D.new()
+	grad.gradient=Gradient.new()
+	grad.gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.21),Color(1,1,1,0)])
+	grad.gradient.offsets=PackedFloat32Array([0.,.46,1.])
+	grad.fill=GradientTexture2D.FILL_RADIAL
+	grad.fill_from=Vector2(.5,.5)
+	grad.fill_to=Vector2(.5,1.)
+	fog.texture=grad
+	fog.pixel_size=width/64.
+	fog.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	fog.position=center
+	fog.modulate=Color(tint)
+	add_child(fog)
+
 func _ready():
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	var cave=preload("res://cave.glb").instantiate()
 	add_child(cave)
-	for chunk in cave.get_children():
-		for j in chunk.mesh.get_surface_count():
-			var surface=chunk.mesh.surface_get_material(j)
-			surface.shading_mode=BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	dress(cave)
+	dress(hero)
+	dress(boss)
 	if "llvmpipe" in RenderingServer.get_video_adapter_name():
 		get_viewport().msaa_3d=Viewport.MSAA_DISABLED
-		get_viewport().scaling_3d_scale=.67
 	add_child(hero)
 	add_child(boss)
 	for part in boss.get_children():
@@ -96,13 +196,13 @@ func _ready():
 			ghost.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 			ghost.albedo_color.a=.23
 			ghost_materials[part].append(ghost)
-	hero.position=Vector3(-2.25,0,.87)
-	boss.position=Vector3(1.6,0,-.8)
-	hero.rotation.y=.39
+	hero.position=Vector3(-1.26,.0,5.05)
+	boss.position=Vector3(1.44,0,-.85)
+	hero.rotation.y=.41
 	boss.rotation.y=-.42
-	shadow=disc(.72,Color("05031f94"))
-	shade=disc(1.99,Color("05031fa6"))
-	warn=disc(4.45,Color("ff294875"),1.13)
+	shadow=contact(.74)
+	shade=contact(2.23)
+	warn=disc(4.45,Color("fb361e60"),1.13)
 	warn.hide()
 	aura=halo(UP,.82,CYAN)
 	aura.hide()
@@ -111,33 +211,64 @@ func _ready():
 	flash.albedo_color=Color(1,.72,.91,.6)
 	var env=Environment.new()
 	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("10122b")
+	env.background_color=Color("122134")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("c4cbff")
-	env.ambient_light_energy=.68
+	env.ambient_light_color=Color("8298ad")
+	env.ambient_light_energy=.39
+	env.fog_enabled=true
+	env.fog_density=.035
+	env.fog_sky_affect=.18
+	env.fog_light_color=Color("536e80")
+	env.fog_light_energy=.51
+	env.tonemap_mode=Environment.TONE_MAPPER_ACES
 	cam.environment=env
 	add_child(cam)
 	cam.fov=45
-	for a in [Vector3(-.94,-.47,0),Vector3(-.52,2.7,0)]:
-		var sun=DirectionalLight3D.new()
-		add_child(sun)
-		sun.rotation=a
-		sun.light_color=Color("ffe1c7") if a.y<0 else Color("91baff")
-		sun.light_energy=1.32
+	var sun=DirectionalLight3D.new()
+	add_child(sun)
+	sun.rotation=Vector3(-1.04,-.75,0)
+	sun.light_color=Color("ffe0c2")
+	sun.light_energy=1.38
+	sun.shadow_enabled=true
+	sun.directional_shadow_max_distance=37
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.shadow_normal_bias=.85
+	sun.shadow_bias=.035
+	sun.shadow_blur=1.8
+	var rim=DirectionalLight3D.new()
+	add_child(rim)
+	rim.rotation=Vector3(-.38,2.52,0)
+	rim.light_color=Color("7cbfff")
+	rim.light_energy=1.32
+	pool(Vector3(-4,3,-4),"74d7ff",5.,10.)
+	pool(Vector3(4,2,-3),"ff7126",6.,8.)
+	for k in 6:
+		var p=Vector3(0,1.8,-11.8).rotated(UP,k*PI/3)
+		pool(p,"5ccbec" if k%2==0 else "ff8534",7.,6.)
+		haze(p+UP*.62,"90c5ed45" if k%2==0 else "ff994f30",9.5)
+	haze(Vector3(-3.25,4,-8.5),"a3daff58",12.)
+	haze(Vector3(5,1.68,-8.5),"ff97442c",8.)
+	spell_light=pool(Vector3.ZERO,"bf76ff",0.,5.4)
 	var dust=CPUParticles3D.new()
 	dust.mesh=BoxMesh.new()
 	dust.mesh.material=StandardMaterial3D.new()
 	dust.mesh.material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	dust.mesh.material.albedo_color=CYAN
+	dust.mesh.material.albedo_color=Color("ffc18a")
 	dust.amount=155
 	dust.lifetime=6
 	dust.preprocess=5
 	dust.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
 	dust.emission_box_extents=Vector3(13,1,13)
 	dust.gravity=UP*.33
-	dust.scale_amount_min=.014
-	dust.scale_amount_max=.05
+	dust.scale_amount_min=.006
+	dust.scale_amount_max=.022
 	add_child(dust)
+	var grade=ColorRect.new()
+	grade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grade.material=ShaderMaterial.new()
+	grade.material.shader=preload("res://edge.gdshader")
+	grade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(grade)
 	hud.g=self
 	add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -181,6 +312,10 @@ func burst(pos,col,count,r):
 		t.chain().tween_callback(s.queue_free)
 
 func impact(pos,kind):
+	afterglow=.24
+	spell_light.position=pos
+	spell_light.light_color=CYAN if kind==3 else VIOLET
+	spell_light.light_energy=1.2+1.24*kind
 	var r=[1.,1.,1.36,1.84][kind]
 	sprite([0,0,2,5][kind],pos,3.15*r,.42 if kind<3 else .6)
 	var col=CYAN if kind==3 else VIOLET
@@ -212,6 +347,7 @@ func impact(pos,kind):
 
 func finish(result):
 	state=result
+	spell_light.light_energy=0.
 	for child in boss.get_children():
 		if child is MeshInstance3D:child.material_overlay=null
 	warn.hide()
@@ -238,7 +374,7 @@ func launch(kind):
 	object.position=start
 	if kind==2:
 		for side in [-1,1]:
-			var arc=sprite(1,start,3.7,.35,true)
+			var arc=sprite(1,start,3.4,.35,true)
 			arc.reparent(object)
 			arc.flip_v=side<0
 			arc.flip_h=dir.x>0
@@ -251,9 +387,13 @@ func launch(kind):
 			blade.bottom_radius=radius*.32
 			blade.height=radius
 			var part=mesh(blade,CYAN if kind==3 else VIOLET,start)
+			part.material_override=finishes["alloy_8a949e"] if i%2 else finishes["alloy_ae3024"]
+			part.scale=Vector3(1.0,1.0,.35)
 			part.reparent(object)
 			part.rotation=Vector3(PI/2,PI*i/2,0)
 			part.position=Vector3.BACK.rotated(UP,PI*i/2)*radius*.5
+		var hub=halo(start,radius*.29,CYAN if kind==3 else VIOLET)
+		hub.reparent(object)
 		if kind==3:
 			var fx=sprite(4,start,4.,.36,true)
 			fx.flip_h=dir.x>0
@@ -352,7 +492,8 @@ func controls(dt):
 			3:
 				charge=.72
 				sound(2,.78)
-				portal=sprite(3,hero.position+UP,4.6,.72,true)
+				portal=sprite(3,hero.position+UP,3.5,.72,true)
+				portal.modulate.a=.79
 	if charge>0:
 		portal.position=hero.position+UP*1.27+aim()*1.1
 		portal.flip_h=aim().x>0
@@ -418,11 +559,12 @@ func pose():
 		occluded=behind
 		for part in ghost_materials:
 			for j in ghost_materials[part].size():
-				part.set_surface_override_material(j,ghost_materials[part][j] if behind else null)
+				part.set_surface_override_material(j,ghost_materials[part][j] if behind else finishes.get(part.mesh.surface_get_material(j).resource_name))
 	boss.get_node("Body").position.y=.073*sin(clock*3)
 	boss.get_node("ArmR").rotation.y=wind*1.28-swing*1.65
 	boss.get_node("ArmR").rotation.x-=.7*swing
 	boss.rotation.x=.23*swing
+	shadow.scale=Vector3.ONE*(1.-.33*hero.position.y)
 	shadow.position=hero.position*Vector3(1,0,1)+UP*.044
 	shade.position=boss.position+UP*.045
 
@@ -432,8 +574,8 @@ func camera(dt):
 	var distance=maxf(12.3,maxf(abs(gap.x)*.91+5.,abs(gap.z)*1.06+8.))
 	var offset=Vector3(0,.65,.76)*distance
 	if state==0:
-		target=Vector3(0,1.82,0)
-		offset=Vector3(0,2.6,10.2)
+		target=Vector3(0,1.84,0)
+		offset=Vector3(0,.24,8.97)
 	focus=focus.lerp(target,minf(1.,dt*10))
 	cam.position=cam.position.lerp(focus+offset,minf(1.,dt*11))
 	cam.look_at(focus)
@@ -459,6 +601,7 @@ func _physics_process(dt):
 		controls(dt)
 		enemy(dt)
 		if state==1:projectiles(dt)
+	illuminate(dt)
 	pose()
 	camera(dt)
 	hud.queue_redraw()

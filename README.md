@@ -39,3 +39,11 @@ godot --headless --path game --export-release Linux
 art 内包含可编辑的 Blender 4.3.2 模型、用户提供的技能动图和生成脚本。运行 `blender -b -P art/model.py` 会重建并覆盖三个 blend 和对应的 GLB。手工修改模型后可直接从 Blender 导出，保留各部件名称和原点。运行 `python art/effects.py` 和 `python art/audio.py` 可重新生成序列帧及合成音效，依赖 Pillow、NumPy。
 
 引擎与 Noto Sans CJK 字体子集的许可见 Godot-license.txt 和 Font-license.txt。
+
+## 角色与环境材质
+
+本版重新制作了影刃、巴洛克和洞穴。Blender 导出时将局部遮蔽写入顶点颜色。Godot 根据材质名称前缀选择表面贴图，用物体局部坐标做三平面投射，让纹理跟随各个活动部件。运行时的光照、粗糙度和凹凸细节以 Godot 中的效果为准。
+
+- 安装 NumPy、SciPy、Pillow 后运行 `python art/surfaces.py` 可以重新生成六张无缝材质贴图。RG 通道存储法线 XY，B 通道调制颜色，A 通道控制粗糙度。贴图应保留为线性数据并生成多级渐远纹理。
+- 玩家面部和颈部的拓扑来自 MakeHuman 的 [hm08 基础网格](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj)，采用 CC0 授权，原始版权声明见 art/hm08.obj 文件头。
+- 除原有的游戏操作外，蓄力、投射和爆炸会照亮附近的角色和地面。画面使用实时方向光阴影，性能取决于显卡与分辨率。
