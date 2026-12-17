@@ -3,3 +3,7 @@
 *.tmp
 dist/*.exe
 dist/*.x86_64
+# Godot unpacks material maps from the embedded GLBs during import.
+game/Runner_*.png*
+game/Barok_*.png*
+game/Star_*.png*

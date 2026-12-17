@@ -39,10 +39,22 @@ void fragment(){
 	METALLIC = metal;
 	if(floor_map){
 		float wet = 1.-smoothstep(.18,.52,field.a);
-		SPECULAR = .16+wet*.23;
-		ROUGHNESS = max(.31, ROUGHNESS);
-		ALBEDO *= vec3(.43,.45,.46);
+		SPECULAR = .11+wet*.15;
+		ROUGHNESS = max(.39, ROUGHNESS);
+		ALBEDO *= vec3(.39,.44,.49);
 		ALBEDO = mix(ALBEDO,ALBEDO*vec3(.54,.74,.82),wet);
+		// Broken brass and turquoise inlays give the moving eye camera a ground reference.
+		vec2 p = local.xz;
+		float d = length(p);
+		float a = atan(p.y,p.x);
+		float r = abs(d-1.72);
+		float groove = min(abs(r-.054), abs(r-.125));
+		float rim = 1.-smoothstep(.005,.014,groove);
+		float dashes = (1.-smoothstep(.002,.022,r))*step(.73,fract(a*30.55775));
+		float spokes = (1.-smoothstep(.002,.013,abs(sin(a*8.))*d))*smoothstep(.95,1.38,d)*(1.-smoothstep(1.88,2.35,d));
+		float inlay = clamp((rim+spokes)*smoothstep(.15,.65,field.b),0.,1.);
+		ALBEDO = mix(ALBEDO,vec3(.42,.23,.095),inlay);
+		EMISSION = vec3(.07,.037,.012)*inlay+vec3(.026,.29,.32)*dashes;
 	}
 	if(crystal){
 		ROUGHNESS=.21;
